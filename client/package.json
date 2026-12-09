@@ -1,0 +1,57 @@
+{
+  "name": "client",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Desktop YouTube live streaming controller",
+  "author": "LiveControl",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "desktop:dev": "concurrently -k \"npm run dev -- --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "desktop:prepare-backend": "node scripts/prepare-desktop-backend.cjs",
+    "desktop:build": "npm run desktop:prepare-backend && npm run build && electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.livecontrol.desktop",
+    "productName": "LiveControl",
+    "files": ["dist/**", "electron/**", "package.json"],
+    "extraResources": [
+      { "from": ".desktop-build/livecontrol-backend", "to": "backend" },
+      { "from": "electron/bin/win/ffmpeg.exe", "to": "ffmpeg/ffmpeg.exe" }
+    ],
+    "win": { "target": "nsis" }
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.13",
+    "@eslint/js": "^10.0.1",
+    "@rolldown/plugin-babel": "^0.3.1",
+    "@types/babel__core": "^7.20.5",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/devtools": "^0.8.3",
+    "@vitejs/devtools-rolldown": "^0.8.3",
+    "@vitejs/devtools-vite": "^0.8.3",
+    "@vitejs/plugin-react": "^6.3.0",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "concurrently": "^10.1.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.14.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vite": "^8.4.0",
+    "wait-on": "^9.5.1"
+  }
+}

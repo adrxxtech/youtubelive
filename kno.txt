@@ -1,0 +1,105 @@
+
+• This warning is most likely your upload connection being saturated—not the 2.5 GB file.
+
+  Your current encoder sends about:
+
+  - Video: 4.5 Mbps
+  - Audio: 0.128 Mbps
+  - Per channel: roughly 4.63 Mbps
+
+  So:
+
+  - 1 channel needs at least ~5.6 Mbps stable upload with YouTube’s recommended safety headroom.
+  - 10 channels need roughly 56 Mbps stable upload, plus RTMP/network overhead.
+
+  The new one-encode fan-out setup lowers CPU/GPU work, but it still uploads a separate 4.63 Mbps stream to every YouTube channel. If the connection
+  cannot keep that rate continuously, YouTube receives gaps and displays this buffering warning. YouTube recommends leaving roughly 20% outbound bandwidth
+  headroom. YouTube streaming tips
+
+  Other possible causes:
+
+  - FFmpeg encoding is slower than real time (speed below 1.0x) because CPU/GPU is overloaded.
+  - The selected stream is 1080p60, but 4.5 Mbps is too low. YouTube’s H.264 guidance is at least 6 Mbps for 1080p60; 1080p30 is 5–14 Mbps. YouTube
+    encoder settings
+
+  - Your current -g 60 keyframe interval only equals 2 seconds for a 30 FPS input. YouTube recommends keyframes every 2 seconds. YouTube live error
+    guidance
+
+  - Wi‑Fi, ISP upload fluctuation, packet loss, or ultra-low latency settings can make the issue worse.
+
+  Important: the backend currently hides FFmpeg’s logs, so it cannot tell you whether the bottleneck is encoding speed or upload speed.
+
+  Recommended next step:
+
+  1. Run only one channel and test its stream health.
+  2. Test your actual upload speed while streaming.
+  3. If upload is limited, lower to 720p30 at about 3 Mbps per channel.
+  4. For 10 channels, use a cloud VM with 60+ Mbps reliable outbound bandwidth.
+  5. Update the backend to show FFmpeg speed/bitrate/errors and use a 2-second GOP based on the source FPS.
+
+  I can implement the encoder health reporting and a selectable quality profile (720p30 / 1080p30) next.
+
+
+
+1. Local streaming agent
+
+  Install a small app/service on the person’s Windows/Mac/Linux computer.
+
+  Browser dashboard → control server → local desktop agent → YouTube
+                                        reads C:\Videos\video.mp4
+
+  The agent:
+
+  - Lets the user choose a local video file.
+  - Runs FFmpeg on their own computer.
+  - Streams directly from that computer to YouTube.
+  - Sends only status, stream IDs, bandwidth metrics, and commands to your central dashboard.
+  - Does not upload the video file to your server or a bucket.
+
+  Their computer must stay powered on and connected while streaming.
+
+  2. Electron desktop application
+
+  Yes—Electron is a good fit.
+
+  The Electron app can:
+
+  - Use the native file picker, rather than trusting a manually typed path.
+  - Bundle or install FFmpeg.
+  - Start FFmpeg locally.
+  - Use the same one-encode/multi-channel fan-out design.
+  - Show upload/download speed and stream health locally.
+  - Log in to your web backend for remote dashboard control.
+
+  For multiple channels, it would still use:
+
+  One local video → one local encode → multiple YouTube RTMP uploads
+
+  This saves local CPU, but each YouTube channel still requires separate internet upload bandwidth. The video does not pass through your server, but it is
+  necessarily uploaded directly to YouTube.
+
+  3. Browser-only is not enough
+
+  A normal browser application cannot safely read arbitrary paths like:
+
+  C:\Videos\movie.mp4
+
+  and cannot reliably run FFmpeg or send RTMP streams. It can use a selected file, but a native desktop app or background agent is the correct solution
+  for continuous streaming.
+
+  Recommended architecture:
+
+  Web dashboard / GCP API
+          │
+          │ commands + status only, via authenticated WebSocket/HTTPS
+          ▼
+  Electron app / local agent on the user’s computer
+          │
+          ├── reads local video
+          ├── encodes once
+          └── streams directly to one or more YouTube channels
+
+  Do not expose a port on the user’s computer to the public internet. The local agent should make an outbound authenticated WebSocket connection to your
+  server, then receive commands through that connection.
+
+  This is a different deployment model from the current Django/FFmpeg backend: FFmpeg must move from the GCP server to the Electron/local-agent machine.

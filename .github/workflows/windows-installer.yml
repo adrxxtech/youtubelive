@@ -1,0 +1,38 @@
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python backend build dependencies
+        run: pip install -r ../server/requirements-desktop.txt
+      - name: Install FFmpeg
+        run: choco install ffmpeg -y
+      - name: Copy FFmpeg into the desktop package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path electron/bin/win
+          Copy-Item (Get-Command ffmpeg).Source electron/bin/win/ffmpeg.exe
+      - run: npm ci
+      - run: npm run desktop:build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiveControl-Windows-installer
+          path: client/dist/LiveControl Setup *.exe
