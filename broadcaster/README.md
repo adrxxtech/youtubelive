@@ -40,3 +40,30 @@ shown in app status, or sent to the Django server.
 
 The app uses H.264 video, AAC audio, a 4.5 Mbps video bitrate, and the YouTube
 RTMP endpoint. FFmpeg must remain running for the stream to stay live.
+
+## Build a self-contained Windows installer
+
+The Windows installer includes Electron, FFmpeg, and all FFmpeg DLLs. A person
+using the installer does **not** need to install Node.js, npm, FFmpeg, or the
+Django server.
+
+The current release target is 64-bit Windows 10 or later. Build it on Windows,
+or on Linux with Wine/Docker available:
+
+```bash
+cd broadcaster
+npm install
+npm run dist:win
+```
+
+The first Windows build downloads the Windows Electron runtime (about 159 MB), so it can remain at Electron Builder's `packaging` line for several minutes on a slow connection. Keep the terminal open; subsequent builds use its cache. The build script uses a project-specific temporary directory and clears only stale download locks left by an interrupted build.
+
+The installer is written to `release/Video Broadcaster Setup 0.0.0.exe`.
+Copy that one file to the Windows computer, run it, install the app, and open
+**Video Broadcaster** from the Start menu. The target computer only needs an
+internet connection for its YouTube stream.
+
+`resources/ffmpeg/win-x64/` contains the bundled Windows FFmpeg runtime. It is
+deliberately excluded from Git because it is large, but it must be present when
+creating a release. The included `FFMPEG-GPL-LICENSE.txt` is installed with the
+app; retain it when distributing the installer.

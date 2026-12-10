@@ -6,6 +6,13 @@ const path = require('node:path')
 
 const YOUTUBE_RTMP_URL = 'rtmp://a.rtmp.youtube.com/live2'
 
+function ffmpegExecutable() {
+  if (app.isPackaged && process.platform === 'win32') {
+    return path.join(process.resourcesPath, 'ffmpeg', 'bin', 'ffmpeg.exe')
+  }
+  return process.env.FFMPEG_PATH || 'ffmpeg'
+}
+
 let broadcast = {
   process: null,
   source: null,
@@ -108,7 +115,7 @@ function startBroadcast(options) {
   let ffmpegOutput = ''
   let ffmpeg
   try {
-    ffmpeg = spawn('ffmpeg', command, {
+    ffmpeg = spawn(ffmpegExecutable(), command, {
       stdio: ['ignore', 'ignore', 'pipe'],
       windowsHide: true,
     })
@@ -192,7 +199,11 @@ function createWindow() {
     },
   })
 
-  win.loadURL('http://localhost:5173')
+  if (app.isPackaged) {
+    win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
+  } else {
+    win.loadURL('http://localhost:5173')
+  }
 }
 
 ipcMain.handle('get-system-info', () => ({

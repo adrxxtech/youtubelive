@@ -9,6 +9,9 @@ lerna-debug.log*
 
 node_modules
 dist
+release
+release/.builder-tmp
+resources/ffmpeg/win-x64/bin
 dist-ssr
 *.local
 
