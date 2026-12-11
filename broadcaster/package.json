@@ -42,6 +42,7 @@
     "directories": {
       "output": "release"
     },
+    "electronDist": "release/electron-dist",
     "files": [
       "dist/**/*",
       "electron/**/*",

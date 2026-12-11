@@ -56,12 +56,24 @@ npm install
 npm run dist:win
 ```
 
-The first Windows build downloads the Windows Electron runtime (about 159 MB), so it can remain at Electron Builder's `packaging` line for several minutes on a slow connection. Keep the terminal open; subsequent builds use its cache. The build script uses a project-specific temporary directory and clears only stale download locks left by an interrupted build.
+The first Windows build downloads the Windows Electron runtime (about 159 MB). The build script downloads it before Electron Builder starts, prints progress, resumes an interrupted download, and verifies the official Electron SHA-256 checksum. It has no overall download timeout. Keep the terminal open; subsequent builds use the verified local cache. The build script also uses a project-specific temporary directory and clears only stale download locks left by an interrupted build.
 
 The installer is written to `release/Video Broadcaster Setup 0.0.0.exe`.
 Copy that one file to the Windows computer, run it, install the app, and open
 **Video Broadcaster** from the Start menu. The target computer only needs an
 internet connection for its YouTube stream.
+
+### Windows security warning
+
+The generated installer is not code-signed. Windows SmartScreen can therefore
+show an "unrecognized app" warning, especially for a new release. This is
+separate from the app itself: it is Windows warning that it cannot verify a
+publisher or establish download reputation. To distribute without that warning,
+sign the installer and the packaged executable with an Authenticode code-signing
+certificate (and timestamp it) during the release build. Electron Builder will
+use a certificate configured in its documented Windows signing environment
+variables. Signing improves trust immediately; SmartScreen reputation still
+builds over time.
 
 `resources/ffmpeg/win-x64/` contains the bundled Windows FFmpeg runtime. It is
 deliberately excluded from Git because it is large, but it must be present when
