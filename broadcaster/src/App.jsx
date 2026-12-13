@@ -5,8 +5,6 @@ import DashboardPage from './pages/DashboardPage';
 import BroadcastPage from './pages/BroadcastPage';
 import SettingsPage from './pages/SettingsPage';
 import ProfilePage from './pages/ProfilePage';
-import './App.css';
-import './pages.css';
 const initialBroadcast = { status: 'idle', source: null, message: 'Ready to start a broadcast.' };
 function App() {
   const [broadcast, setBroadcast] = useState(initialBroadcast),
