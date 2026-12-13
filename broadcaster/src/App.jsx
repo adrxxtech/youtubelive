@@ -3,11 +3,11 @@ import { useEffect, useState } from 'react';
 import AppLayout from './components/AppLayout';
 import DashboardPage from './pages/DashboardPage';
 import BroadcastPage from './pages/BroadcastPage';
+import LiveStreamsPage from './pages/LiveStreamsPage';
 import SettingsPage from './pages/SettingsPage';
 import ProfilePage from './pages/ProfilePage';
-const initialBroadcast = { status: 'idle', source: null, message: 'Ready to start a broadcast.' };
 function App() {
-  const [broadcast, setBroadcast] = useState(initialBroadcast),
+  const [broadcasts, setBroadcasts] = useState([]),
     [video, setVideo] = useState(''),
     [streamKeys, setStreamKeys] = useState(['']),
     [loop, setLoop] = useState(true),
@@ -15,13 +15,18 @@ function App() {
     [system, setSystem] = useState(null),
     [error, setError] = useState(''),
     [pending, setPending] = useState(false);
-  const active = ['starting', 'live', 'stopping'].includes(broadcast.status);
+  const active = broadcasts.some(({ status }) => ['starting', 'live', 'stopping'].includes(status));
   useEffect(() => {
     if (!window.electronAPI) return undefined;
-    const off = window.electronAPI.onBroadcastStatus(setBroadcast);
+    const updateBroadcast = (next) => setBroadcasts((current) => {
+      const existing = current.findIndex(({ id }) => id === next.id);
+      if (existing === -1) return [next, ...current];
+      return current.map((broadcast) => (broadcast.id === next.id ? next : broadcast));
+    });
+    const off = window.electronAPI.onBroadcastStatus(updateBroadcast);
     window.electronAPI
-      .getBroadcastStatus()
-      .then(setBroadcast)
+      .listBroadcasts()
+      .then(setBroadcasts)
       .catch((e) => setError(e.message));
     return off;
   }, []);
@@ -44,9 +49,8 @@ function App() {
       try {
         setPending(true);
         setError('');
-        setBroadcast(
-          await electron().startBroadcast({ source: video, streamKeys, loop, encodingProfile }),
-        );
+        const started = await electron().startBroadcast({ source: video, streamKeys, loop, encodingProfile });
+        setBroadcasts((current) => [started, ...current.filter(({ id }) => id !== started.id)]);
         setStreamKeys(['']);
       } catch (e) {
         setError(e.message);
@@ -54,10 +58,11 @@ function App() {
         setPending(false);
       }
     },
-    stopBroadcast: async () => {
+    stopBroadcast: async (id) => {
       try {
         setPending(true);
-        setBroadcast(await electron().stopBroadcast());
+        const stopped = await electron().stopBroadcast(id);
+        setBroadcasts((current) => current.map((broadcast) => (broadcast.id === stopped.id ? stopped : broadcast)));
       } catch (e) {
         setError(e.message);
       } finally {
@@ -73,7 +78,7 @@ function App() {
     },
   };
   const model = {
-    broadcast,
+    broadcasts,
     video,
     streamKeys,
     loop,
@@ -92,7 +97,7 @@ function App() {
       <AppLayout active={active}>
         <Routes>
           <Route path="/" element={<DashboardPage model={model} />} />
-          <Route path="/live" element={<BroadcastPage model={model} controlRoom />} />
+          <Route path="/live" element={<LiveStreamsPage model={model} />} />
           <Route path="/create-live" element={<BroadcastPage model={model} />} />
           <Route path="/settings" element={<SettingsPage model={model} />} />
           <Route path="/profile" element={<ProfilePage />} />

@@ -3,10 +3,11 @@ import Icon from '../components/Icon';
 import MetricCard from '../components/MetricCard';
 import PageHeader from '../components/PageHeader';
 export default function DashboardPage({ model }) {
-  const { broadcast, active, video } = model;
-  const isLive = broadcast.status === 'live';
-  const started = broadcast.startedAt
-    ? `Started ${new Date(broadcast.startedAt).toLocaleString()}`
+  const { broadcasts, active, video } = model;
+  const broadcast = broadcasts.find(({ status }) => status === 'live') || broadcasts[0];
+  const isLive = broadcasts.some(({ status }) => status === 'live');
+  const started = broadcast?.startedAt
+    ? `Latest started ${new Date(broadcast.startedAt).toLocaleString()}`
     : 'Not started yet';
   return (
     <div className="mx-auto max-w-360 p-5 sm:p-8 lg:p-10">
@@ -33,7 +34,7 @@ export default function DashboardPage({ model }) {
           icon="monitor"
           tone="orange"
           label="DESTINATIONS"
-          value={active ? 'Active' : '0'}
+          value={broadcasts.filter(({ status }) => ['starting', 'live', 'stopping'].includes(status)).length}
           text={active ? 'YouTube RTMP connected' : 'No active broadcasts'}
         />
       </section>
@@ -67,7 +68,7 @@ export default function DashboardPage({ model }) {
           </div>
           <div className="mt-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
-              <h3 className="text-sm font-semibold">{broadcast.message}</h3>
+              <h3 className="text-sm font-semibold">{broadcast?.message || 'No broadcasts created yet.'}</h3>
               <p className="mt-1 text-xs text-slate-500">{started}</p>
             </div>
             <Link
@@ -85,7 +86,7 @@ export default function DashboardPage({ model }) {
             [
               isLive ? 'live' : 'check',
               isLive ? 'Broadcast is live' : 'Broadcast workspace ready',
-              broadcast.message,
+              broadcast?.message || 'No broadcasts created yet.',
             ],
             [
               'video',

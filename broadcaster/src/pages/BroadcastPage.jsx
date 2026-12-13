@@ -1,37 +1,32 @@
 import Icon from '../components/Icon';
 import PageHeader from '../components/PageHeader';
-export default function BroadcastPage({ model, controlRoom = false }) {
+export default function BroadcastPage({ model }) {
   const {
-    broadcast,
+    broadcasts,
     video,
     streamKeys,
     loop,
     encodingProfile,
     error,
     pending,
-    active,
     setStreamKeys,
     setLoop,
     setEncodingProfile,
     selectVideo,
     startBroadcast,
-    stopBroadcast,
   } = model;
+  const latestBroadcast = broadcasts[0];
   const changeKey = (i, value) =>
     setStreamKeys(streamKeys.map((key, index) => (index === i ? value : key)));
-  const canStart = Boolean(video && streamKeys.some((key) => key.trim())) && !active && !pending;
+  const canStart = Boolean(video && streamKeys.some((key) => key.trim())) && !pending;
   const input =
     'mt-2 h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-slate-800 shadow-sm transition placeholder:text-slate-400 hover:border-slate-300 focus:border-violet-500 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500';
   return (
     <div className="mx-auto max-w-6xl p-5 sm:p-8 lg:p-10">
       <PageHeader
-        eyebrow={controlRoom ? 'CONTROL ROOM' : 'CREATE'}
-        title={controlRoom ? 'Live running' : 'Create a live stream'}
-        description={
-          controlRoom
-            ? 'Monitor or stop your active broadcast.'
-            : 'Select a video and connect it to YouTube Live.'
-        }
+        eyebrow="CREATE"
+        title="Create a live stream"
+        description="Start another live stream with this video or choose a different local file."
       />
       <section className="overflow-hidden rounded-2xl border bg-white shadow-sm shadow-slate-200/70">
         <div className="flex items-start justify-between gap-4 border-b bg-gradient-to-r from-white to-violet-50/60 p-5 sm:p-7">
@@ -42,9 +37,9 @@ export default function BroadcastPage({ model, controlRoom = false }) {
             </p>
           </div>
           <span
-            className={`h-fit rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${broadcast.status === 'live' ? 'bg-rose-100 text-rose-600' : 'bg-slate-100 text-slate-500'}`}
+            className="h-fit rounded-full bg-violet-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-violet-700"
           >
-            {broadcast.status}
+            {broadcasts.length} stream{broadcasts.length === 1 ? '' : 's'}
           </span>
         </div>
         {error && (
@@ -92,7 +87,7 @@ export default function BroadcastPage({ model, controlRoom = false }) {
                     value={key}
                     onChange={(e) => changeKey(i, e.target.value)}
                     placeholder={`Stream key ${i + 1}`}
-                    disabled={active || pending}
+                    disabled={pending}
                   />
                   {streamKeys.length > 1 && (
                     <button
@@ -109,7 +104,7 @@ export default function BroadcastPage({ model, controlRoom = false }) {
                 className="mt-3 inline-flex items-center gap-1 rounded-lg py-1 text-sm font-bold text-violet-700 transition hover:text-violet-900 disabled:opacity-50"
                 type="button"
                 onClick={() => setStreamKeys([...streamKeys, ''])}
-                disabled={active || pending}
+                disabled={pending}
               >
                 <Icon name="plus" size={16} />
                 Add destination
@@ -122,7 +117,7 @@ export default function BroadcastPage({ model, controlRoom = false }) {
                 type="checkbox"
                 checked={loop}
                 onChange={(e) => setLoop(e.target.checked)}
-                disabled={active || pending}
+                disabled={pending}
               />
             </label>
             <label className="block text-sm font-semibold text-slate-700">
@@ -131,7 +126,7 @@ export default function BroadcastPage({ model, controlRoom = false }) {
                 className={input}
                 value={encodingProfile}
                 onChange={(e) => setEncodingProfile(e.target.value)}
-                disabled={active || pending}
+                disabled={pending}
               >
                 <option value="economy">Economy — lower bandwidth</option>
                 <option value="balanced">Balanced — 4.5 Mbps</option>
@@ -140,39 +135,27 @@ export default function BroadcastPage({ model, controlRoom = false }) {
             </label>
             <div className="flex flex-col justify-between gap-3 border-t pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
               <span>
-                {active
-                  ? 'Settings are locked while broadcasting.'
-                  : 'Video and stream key stay on this device.'}
+                You can create another stream while other broadcasts are live.
               </span>
-              {active ? (
-                <button
-                  className="rounded-xl bg-rose-50 px-4 py-2.5 font-bold text-rose-600 transition hover:bg-rose-100 disabled:opacity-60"
-                  type="button"
-                  onClick={stopBroadcast}
-                  disabled={pending}
-                >
-                  {pending ? 'Stopping…' : 'Stop broadcast'}
-                </button>
-              ) : (
-                <button
-                  className="rounded-xl bg-violet-600 px-5 py-2.5 font-bold text-white shadow-lg shadow-violet-200 transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  disabled={!canStart}
-                >
-                  Start broadcast
-                </button>
-              )}
+              <button
+                className="rounded-xl bg-violet-600 px-5 py-2.5 font-bold text-white shadow-lg shadow-violet-200 transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={!canStart}
+              >
+                {pending ? 'Starting…' : 'Start another stream'}
+              </button>
             </div>
           </form>
           <aside className="h-fit rounded-2xl border border-violet-100 bg-violet-50/70 p-5 sm:p-6 lg:col-span-2">
             <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-violet-700 shadow-sm">
-              {broadcast.status}
+              {latestBroadcast?.status || 'ready'}
             </span>
             <h3 className="mt-4 text-lg font-bold">
-              {broadcast.status === 'live' ? 'You are live' : 'Stream status'}
+              {latestBroadcast?.status === 'live' ? 'Latest stream is live' : 'Ready for another stream'}
             </h3>
-            <p className="mt-2 text-sm leading-6 text-slate-500">{broadcast.message}</p>
+            <p className="mt-2 text-sm leading-6 text-slate-500">{latestBroadcast?.message || 'Configure a video and destination, then start your first stream.'}</p>
             <dl className="mt-5 divide-y divide-violet-100 text-sm">
               {[
+                ['Running', broadcasts.filter(({ status }) => ['starting', 'live', 'stopping'].includes(status)).length],
                 ['Video', video ? 'Selected' : 'Not selected'],
                 ['Destinations', streamKeys.filter((key) => key.trim()).length],
                 ['Profile', encodingProfile],

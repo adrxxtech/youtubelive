@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework.authtoken',
     'api',
 ]
 
@@ -122,13 +123,6 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
-# Directory from which the streaming API may read media.
-MEDIA_ROOT = RUNTIME_DATA_DIR / 'media'
-MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
-YOUTUBE_RTMP_URL = 'rtmp://a.rtmp.youtube.com/live2'
-FFMPEG_BINARY = os.environ.get('FFMPEG_BINARY', 'ffmpeg')
-
-
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
@@ -141,6 +135,7 @@ MAILERS = {
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'rest_framework.authentication.TokenAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
     )
 }

@@ -1,16 +1,10 @@
 from django.urls import path
-from rest_framework_simplejwt.views import (
-    TokenObtainPairView,
-    TokenRefreshView,
-)
-from . import views
+
+from .views import LoginView, ProfileView, SignoutView
 
 urlpatterns = [
-    path('auth/login/', views.login_view, name='login'),
-    path('api/token/', TokenObtainPairView.as_view()),
-    path('api/token/refresh/', TokenRefreshView.as_view()),
-    path('auth/logout/', views.logout_view, name='logout'),
-    path('auth/me/', views.current_user, name='current-user'),
-    path('streams/', views.streams, name='streams'),
-    path('streams/<str:stream_id>/', views.stream_detail, name='stream-detail'),
+    path('auth/login/', LoginView.as_view(), name='login'),
+    path('auth/token/', LoginView.as_view(), name='token-obtain'),
+    path('auth/me/', ProfileView.as_view(), name='current-user'),
+    path('auth/logout/', SignoutView.as_view(), name='logout'),
 ]
