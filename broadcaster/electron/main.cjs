@@ -1,10 +1,33 @@
-const { app, BrowserWindow, dialog, ipcMain } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain,Menu } = require('electron')
 const { spawn } = require('node:child_process')
 const { existsSync, statSync } = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 
 const YOUTUBE_RTMP_URL = 'rtmp://a.rtmp.youtube.com/live2'
+const ENCODING_PROFILES = {
+  economy: {
+    preset: 'ultrafast',
+    videoBitrate: '2500k',
+    maxRate: '2500k',
+    bufferSize: '5000k',
+    audioBitrate: '96k',
+  },
+  balanced: {
+    preset: 'veryfast',
+    videoBitrate: '4500k',
+    maxRate: '4500k',
+    bufferSize: '9000k',
+    audioBitrate: '128k',
+  },
+  quality: {
+    preset: 'faster',
+    videoBitrate: '6000k',
+    maxRate: '6000k',
+    bufferSize: '12000k',
+    audioBitrate: '160k',
+  },
+}
 
 function ffmpegExecutable() {
   if (app.isPackaged && process.platform === 'win32') {
@@ -47,23 +70,34 @@ function validateBroadcastOptions(options) {
   }
 
   const source = typeof options.source === 'string' ? options.source.trim() : ''
-  const streamKey = typeof options.streamKey === 'string' ? options.streamKey.trim() : ''
+  const requestedKeys = Array.isArray(options.streamKeys) ? options.streamKeys : [options.streamKey]
+  const streamKeys = [...new Set(requestedKeys
+    .filter((key) => typeof key === 'string')
+    .map((key) => key.trim())
+    .filter(Boolean))]
   const loop = options.loop !== false
+  const encodingProfile = typeof options.encodingProfile === 'string' ? options.encodingProfile : 'balanced'
 
   if (!source || !existsSync(source) || !statSync(source).isFile()) {
     throw new Error('Select an existing video file before starting the broadcast.')
   }
-  if (!streamKey) {
-    throw new Error('Enter a YouTube stream key before starting the broadcast.')
+  if (!streamKeys.length) {
+    throw new Error('Enter at least one YouTube stream key before starting the broadcast.')
   }
-  if (/[\s/|\[\]:=]/.test(streamKey)) {
-    throw new Error('The stream key has an invalid format.')
+  if (streamKeys.length > 10) {
+    throw new Error('A maximum of 10 YouTube channels can be streamed to at once.')
+  }
+  if (streamKeys.some((streamKey) => /[\s/|\[\]:=]/.test(streamKey))) {
+    throw new Error('One or more stream keys have an invalid format.')
+  }
+  if (!ENCODING_PROFILES[encodingProfile]) {
+    throw new Error('Select a valid encoding profile.')
   }
 
-  return { source, streamKey, loop }
+  return { source, streamKeys, loop, encodingProfile }
 }
 
-function lastFfmpegError(output, streamKey) {
+function lastFfmpegError(output, streamKeys) {
   const lastLine = output
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -71,7 +105,7 @@ function lastFfmpegError(output, streamKey) {
     .at(-1)
 
   if (!lastLine) return ''
-  return lastLine.replaceAll(streamKey, '[redacted]').slice(0, 300)
+  return streamKeys.reduce((message, streamKey) => message.replaceAll(streamKey, '[redacted]'), lastLine).slice(0, 300)
 }
 
 function startBroadcast(options) {
@@ -79,27 +113,32 @@ function startBroadcast(options) {
     throw new Error('A broadcast is already running. Stop it before starting another one.')
   }
 
-  const { source, streamKey, loop } = validateBroadcastOptions(options)
+  const { source, streamKeys, loop, encodingProfile } = validateBroadcastOptions(options)
+  const profile = ENCODING_PROFILES[encodingProfile]
   const command = ['-hide_banner', '-nostdin', '-re']
 
   if (loop) command.push('-stream_loop', '-1')
+
+  const destinations = streamKeys.map((streamKey) => `${YOUTUBE_RTMP_URL}/${streamKey}`)
 
   command.push(
     '-i', source,
     '-map', '0:v:0?',
     '-map', '0:a:0?',
     '-c:v', 'libx264',
-    '-preset', 'veryfast',
+    '-preset', profile.preset,
     '-pix_fmt', 'yuv420p',
     '-g', '60',
-    '-b:v', '4500k',
-    '-maxrate', '4500k',
-    '-bufsize', '9000k',
+    '-b:v', profile.videoBitrate,
+    '-maxrate', profile.maxRate,
+    '-bufsize', profile.bufferSize,
     '-c:a', 'aac',
-    '-b:a', '128k',
+    '-b:a', profile.audioBitrate,
     '-ar', '44100',
-    '-f', 'flv',
-    `${YOUTUBE_RTMP_URL}/${streamKey}`,
+    '-f', streamKeys.length > 1 ? 'tee' : 'flv',
+    streamKeys.length > 1
+      ? destinations.map((destination) => `[f=flv]${destination}`).join('|')
+      : destinations[0],
   )
 
   broadcast = {
@@ -107,7 +146,7 @@ function startBroadcast(options) {
     source,
     startedAt: new Date().toISOString(),
     status: 'starting',
-    message: 'Starting FFmpeg…',
+    message: `Starting FFmpeg for ${streamKeys.length} channel${streamKeys.length === 1 ? '' : 's'}…`,
     stopRequested: false,
   }
   sendBroadcastStatus()
@@ -156,7 +195,7 @@ function startBroadcast(options) {
     if (wasStopped || code === 0) {
       broadcast.message = 'Broadcast stopped.'
     } else {
-      const diagnostic = lastFfmpegError(ffmpegOutput, streamKey)
+      const diagnostic = lastFfmpegError(ffmpegOutput, streamKeys)
       broadcast.message = diagnostic
         ? `FFmpeg exited (${code ?? signal}): ${diagnostic}`
         : `FFmpeg exited unexpectedly (${code ?? signal}).`
@@ -204,6 +243,8 @@ function createWindow() {
   } else {
     win.loadURL('http://localhost:5173')
   }
+  Menu.setApplicationMenu(null)
+  win.removeMenu()
 }
 
 ipcMain.handle('get-system-info', () => ({

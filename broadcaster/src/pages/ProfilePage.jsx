@@ -1,0 +1,2 @@
+import PageHeader from '../components/PageHeader'
+export default function ProfilePage() { return <div className="page"><PageHeader eyebrow="PROFILE" title="Your profile" description="Account details for this broadcaster workspace." /><section className="panel profile-panel"><div className="profile-avatar">JD</div><h2>Jordan Davis</h2><p>Creator plan</p><p>This desktop app does not require an online account. Your streaming details stay on this device.</p></section></div> }

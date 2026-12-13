@@ -19,58 +19,6 @@ from django.views.decorators.csrf import csrf_exempt
 STREAM_OUTPUT_BITS_PER_SECOND = 4_628_000  # 4500k video + 128k audio.
 
 
-class NetworkMonitor:
-    """Samples Linux network counters without an additional dependency."""
-
-    def __init__(self):
-        self._lock = threading.Lock()
-        self._last = None
-        self._baseline = None
-
-    @staticmethod
-    def _read_bytes():
-        try:
-            with open('/proc/net/dev', encoding='utf-8') as network_file:
-                rows = network_file.readlines()[2:]
-        except OSError:
-            return None
-        received = sent = 0
-        for row in rows:
-            interface, values = row.split(':', 1)
-            if interface.strip() == 'lo':
-                continue
-            counters = values.split()
-            if len(counters) >= 9:
-                received += int(counters[0])
-                sent += int(counters[8])
-        return received, sent
-
-    def sample(self):
-        counters = self._read_bytes()
-        if counters is None:
-            return {'available': False, 'download_bps': 0, 'upload_bps': 0,
-                    'session_download_bytes': 0, 'session_upload_bytes': 0}
-        now = time.monotonic()
-        with self._lock:
-            if self._baseline is None:
-                self._baseline = counters
-            download_bps = upload_bps = 0
-            if self._last is not None:
-                last_time, last_received, last_sent = self._last
-                elapsed = now - last_time
-                if elapsed > 0:
-                    download_bps = max(0, (counters[0] - last_received) / elapsed)
-                    upload_bps = max(0, (counters[1] - last_sent) / elapsed)
-            self._last = (now, *counters)
-            return {
-                'available': True,
-                'download_bps': round(download_bps),
-                'upload_bps': round(upload_bps),
-                'session_download_bytes': max(0, counters[0] - self._baseline[0]),
-                'session_upload_bytes': max(0, counters[1] - self._baseline[1]),
-            }
-
-
 class StreamRegistry:
     """In-memory process registry. It is deliberately not shared between hosts."""
 
@@ -180,7 +128,6 @@ class StreamRegistry:
 
 
 registry = StreamRegistry()
-network_monitor = NetworkMonitor()
 
 
 def _json_body(request):
@@ -239,14 +186,6 @@ def current_user(request):
     return JsonResponse({'user': _user_data(request.user)})
 
 
-@_authenticated
-def network_usage(request):
-    if request.method != 'GET':
-        return HttpResponseNotAllowed(['GET'])
-    data = network_monitor.sample()
-    data.update(registry.estimated_upload())
-    return JsonResponse(data)
-
 
 def _validated_source(value):
     if not isinstance(value, str) or not value.strip():
@@ -292,41 +231,6 @@ def streams(request):
     except (ValueError, RuntimeError) as exc:
         return JsonResponse({'error': str(exc)}, status=400)
     return JsonResponse(registry.details(stream_id), status=201)
-
-
-@csrf_exempt  # Protect this endpoint with authentication before public deployment.
-@_authenticated
-def bulk_streams(request):
-    """Start multiple independent FFmpeg jobs in a single request."""
-    if request.method != 'POST':
-        return HttpResponseNotAllowed(['POST'])
-    try:
-        data = _json_body(request)
-        definitions = data.get('streams') if isinstance(data, dict) else None
-        if not isinstance(definitions, list) or not definitions:
-            raise ValueError('"streams" must be a non-empty array.')
-        # Validate every item before any channel is started. This avoids a bad
-        # later item producing a partially accepted request.
-        validated = [_validated_stream(item) for item in definitions]
-        stream_keys = [stream_key for _, stream_key, _ in validated]
-        if len(stream_keys) != len(set(stream_keys)):
-            raise ValueError('Each stream must use a different stream key.')
-        groups = {}
-        for source, stream_key, loop in validated:
-            groups.setdefault((source, loop), []).append(stream_key)
-        # Rows that share a source and loop setting use a single FFmpeg
-        # encoder/reader. FFmpeg's tee muxer then fans out its encoded bytes.
-        stream_ids = [registry.start_fanout(source, keys, loop)
-                      for (source, loop), keys in groups.items()]
-    except (ValueError, RuntimeError) as exc:
-        return JsonResponse({'error': str(exc)}, status=400)
-    return JsonResponse(
-        {
-            'streams': [registry.details(stream_id) for stream_id in stream_ids],
-            'requested_streams': len(validated),
-        },
-        status=201,
-    )
 
 
 @csrf_exempt

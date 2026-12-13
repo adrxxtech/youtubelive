@@ -12,11 +12,14 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "start": "electron .",
-    "dist:win": "node scripts/dist-win.cjs"
+    "dist:win": "npm run build && electron-builder --win nsis --x64 --publish never",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
